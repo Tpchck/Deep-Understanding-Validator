@@ -1,76 +1,63 @@
-<div align="center">
-  <img src="public/duvlogo.png" alt="Deep Understanding Validator Logo" width="120" />
+# Deep Understanding Validator
 
-  # Deep Understanding Validator (DUV)
+A web app that checks whether a developer understands their own code by asking questions about it and grading the answers.
 
-  **Stop memorizing. Start understanding.**
+## Overview
 
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-  [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
-  [![Supabase](https://img.shields.io/badge/Supabase-Database-blue?logo=supabase)](https://supabase.com/)
-  [![Gemini](https://img.shields.io/badge/Powered%20by-Gemini-blue?logo=google)](https://ai.google.dev/)
+You paste a piece of code. The app generates a question about how that code behaves, evaluates your answer, and asks follow-up questions when the answer is incomplete. It runs on Next.js with Google Gemini as the model and Supabase for accounts and storage. A deployed version is available at https://deep-understanding-validator.vercel.app.
 
-  [🚀 **Live Demo**](https://deep-understanding-validator.vercel.app)
-</div>
+## Features
 
----
+- Input check that rejects submissions that are not code (highlight.js detection plus a small Gemini model)
+- Question generation, answer evaluation and follow-up questions, with beginner and advanced difficulty levels
+- Final verdict at the end of each session
+- Sign up and log in with email and password or Google (Supabase Auth)
+- History of past sessions, with deletion
+- Two storage modes: `supabase` (persistent) or `temp` (in memory)
+- Per-user rate limiting and DOMPurify sanitization of rendered content
+- Mock AI mode (`USE_MOCK_AI=true`) for running without an API key
 
-## 🧐 What is DUV?
+## Tech stack
 
-**Deep Understanding Validator** is an AI-powered interrogation tool designed to test if a developer truly understands the code they've written. 
+Next.js (App Router), React, TypeScript, Tailwind CSS, Framer Motion, Vercel AI SDK with Google Gemini, Supabase, Zod, Vitest, Playwright, GitHub Actions.
 
-Traditional tests check for syntax; DUV checks for **comprehension**. It analyzes your code and asks adversarial, context-aware questions to probe for edge cases, architectural logic, and hidden traps.
+## Getting started
 
-## ✨ Key Features
+Prerequisites: Node.js 20, a Supabase project, a Gemini API key.
 
-- **🧠 Contextual Interrogation**: Generates non-trivial questions based on the logic of your specific code.
-- **🔄 Dynamic Follow-ups**: If your answer is vague, the AI probes deeper to find the limits of your understanding.
-- **🛡️ Security Focused**: Built-in sanitization (DOMPurify) and rate limiting to prevent abuse.
-- **⚡ High Performance**: Powered by Google Gemini 2.5 Flash for near-instant responses.
-- **💾 Persistent Sessions**: Option to store conversations via Supabase for later review.
-
-## 🛠️ Tech Stack
-
-| Category | Technologies |
-| :--- | :--- |
-| **Frontend** | [Next.js](https://nextjs.org/) (App Router), [Tailwind CSS](https://tailwindcss.com/), [Framer Motion](https://www.framer.com/motion/) |
-| **Backend** | [React Server Actions](https://react.dev/reference/react/use-server), [Zod](https://zod.dev/) |
-| **AI Layer** | [Google Gemini](https://ai.google.dev/), [Vercel AI SDK](https://sdk.vercel.ai/) |
-| **Database** | [Supabase](https://supabase.com/) |
-| **Testing** | [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) |
-
-## 🚀 Getting Started
-
-### 1. Clone & Install
 ```bash
 git clone https://github.com/Tpchck/Deep-Understanding-Validator.git
-cd duv-project
+cd Deep-Understanding-Validator
 npm install
+cp .env.example .env.local
 ```
 
-### 2. Environment Setup
-Copy `.env.example` to `.env.local` and fill in your keys:
-```bash
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-GEMINI_API_KEY=your_gemini_api_key
+Fill in `.env.local` (Supabase URL and anon key, `GEMINI_API_KEY`, `STORAGE_MODE`). Apply the SQL files in `supabase/migrations/` to your Supabase database, then run:
 
-# Options: "temp" or "supabase"
-STORAGE_MODE=supabase
-```
-
-### 3. Run Dev Server
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) to start your session.
 
-## 🧪 Testing
+The app runs at http://localhost:3000.
 
-- **Unit/Integration**: `npm run test`
-- **Security Check**: `npm run test:security`
-- **E2E (Playwright)**: `npm run test:e2e`
+Tests:
 
-## 📄 License
+```bash
+npm run test            # unit tests (Vitest)
+npm run test:security   # security tests only
+npm run test:e2e        # end-to-end tests (Playwright)
+```
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## Project structure
+
+- `app/` - pages and API routes (question generation, follow-ups, auth callback, cron)
+- `actions/` - server actions for auth, evaluation, history and settings
+- `components/` - UI components
+- `lib/` - AI client, input check, rate limiter, Supabase clients, env validation
+- `supabase/migrations/` - database schema
+- `__tests__/`, `e2e/` - unit and end-to-end tests
+- `scripts/` - secret scanner used in CI and prompt test scripts
+
+## License
+
+MIT, see `LICENSE`.
