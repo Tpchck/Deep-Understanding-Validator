@@ -47,16 +47,18 @@ DECLARE
   is_guest boolean := coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false);
   mine integer;
   total integer;
+  user_limit integer;
 BEGIN
   IF uid IS NULL THEN
     RETURN json_build_object('error', 'unauthenticated');
   END IF;
   SELECT * INTO lim FROM duv_limits();
+  user_limit := CASE WHEN is_guest THEN lim.guest_daily ELSE lim.user_daily END;
   SELECT coalesce(sum(sessions), 0) INTO total FROM daily_usage WHERE day = today;
   SELECT coalesce(max(sessions), 0) INTO mine FROM daily_usage WHERE day = today AND user_id = uid;
   RETURN json_build_object(
     'used', mine,
-    'limit', CASE WHEN is_guest THEN lim.guest_daily ELSE lim.user_daily END,
+    'limit', user_limit,
     'global_used', total,
     'global_limit', lim.global_daily,
     'is_guest', is_guest
@@ -78,11 +80,14 @@ DECLARE
   is_guest boolean := coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false);
   mine integer;
   total integer;
+  user_limit integer;
 BEGIN
   IF uid IS NULL THEN
     RETURN 'unauthenticated';
   END IF;
   SELECT * INTO lim FROM duv_limits();
+  -- Computed here: a CASE ... THEN inside an IF condition breaks the PL/pgSQL parser.
+  user_limit := CASE WHEN is_guest THEN lim.guest_daily ELSE lim.user_daily END;
 
   -- Serialize claims so two requests cannot both take the last slot.
   PERFORM pg_advisory_xact_lock(hashtext('duv_daily_usage'));
@@ -93,7 +98,7 @@ BEGIN
   END IF;
 
   SELECT coalesce(max(sessions), 0) INTO mine FROM daily_usage WHERE day = today AND user_id = uid;
-  IF mine >= CASE WHEN is_guest THEN lim.guest_daily ELSE lim.user_daily END THEN
+  IF mine >= user_limit THEN
     RETURN 'user_limit';
   END IF;
 
