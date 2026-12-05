@@ -121,7 +121,7 @@ export default function DashboardInput({ usage }: { usage: UsageToday | null }) 
         </div>
 
         <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-neutral-500 px-1">
-          <span>Any language, detected automatically · Ctrl+Enter to submit</span>
+          <span>Any language, detected automatically<span className="hidden sm:inline"> · Ctrl+Enter to submit</span></span>
           <span className={code.length > LIMITS.maxCodeChars ? 'text-red-400' : ''}>
             {fmt(code.length)} / {fmt(LIMITS.maxCodeChars)} characters
           </span>

@@ -38,9 +38,9 @@ export default function IntroDialog() {
       ref={ref}
       onClose={close}
       aria-labelledby="intro-title"
-      className="backdrop:bg-black/70 backdrop:backdrop-blur-sm bg-neutral-950 text-neutral-200 border border-neutral-800 rounded-2xl p-0 w-[min(92vw,34rem)] max-h-[90vh] shadow-2xl shadow-purple-950/40"
+      className="backdrop:bg-black/70 backdrop:backdrop-blur-sm bg-neutral-950 text-neutral-200 border border-neutral-800 rounded-2xl p-0 w-[min(92vw,34rem)] max-h-[90dvh] overflow-hidden shadow-2xl shadow-purple-950/40"
     >
-      <div className="p-6 sm:p-8 space-y-5 overflow-y-auto">
+      <div className="p-5 sm:p-8 space-y-4 sm:space-y-5 overflow-y-auto max-h-[90dvh]">
         <div>
           <h2 id="intro-title" className="text-xl font-bold text-white">How DUV works</h2>
           <p className="text-sm text-neutral-400 mt-1">
