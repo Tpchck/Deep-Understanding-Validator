@@ -5,7 +5,7 @@ import { ReactNode, useState } from "react";
 import Sidebar, { HistoryEntry } from "./Sidebar";
 import GlobalBackground from "@/components/ui/GlobalBackground";
 import IntroDialog from "@/components/ui/IntroDialog";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 
 interface ClientLayoutWrapperProps {
   children: ReactNode;
@@ -52,19 +52,19 @@ export default function ClientLayoutWrapper({
           showSidebar ? (isSidebarCollapsed ? "md:ml-20" : "md:ml-64") : "ml-0"
         }`}
       >
+        {/* Enter animation only. An exit animation (AnimatePresence mode="wait") made
+            the App Router render the new page inside the exiting wrapper, so every
+            page mounted twice and the quiz requested its question twice. */}
         <MotionConfig reducedMotion="user">
-        <AnimatePresence mode="wait">
           <motion.div
-            key={pathname} // triggers animation on route change
+            key={pathname}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
             className="min-h-screen"
           >
             {children}
           </motion.div>
-        </AnimatePresence>
         </MotionConfig>
       </div>
     </>
