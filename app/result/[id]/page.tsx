@@ -24,7 +24,6 @@ export default async function ResultPage({ params }: PageProps){
                 <QuizInterface
                     sessionId={id}
                     question={tempSession.question}
-                    explanation={tempSession.explanation}
                     codeSnippet={tempSession.codeSnippet}
                     language={tempSession.language}
                     initialTurns={tempSession.turns}
@@ -39,7 +38,7 @@ export default async function ResultPage({ params }: PageProps){
 
     const { data: current, error } = await supabase
         .from("questions")
-        .select("id, question_text, code_snippet, language, explanation, turns, finished, follow_up_question, difficulty_level")
+        .select("id, question_text, code_snippet, language, turns, finished, follow_up_question, difficulty_level")
         .eq("id", id)
         .single();
 
@@ -51,7 +50,6 @@ export default async function ResultPage({ params }: PageProps){
                 key={id}
                 sessionId={id}
                 question={current.question_text}
-                explanation={current.explanation}
                 codeSnippet={current.code_snippet}
                 language={current.language}
                 initialTurns={(current.turns as unknown as QuizTurn[]) ?? []}

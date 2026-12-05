@@ -1,6 +1,3 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
 
 type Verdict = 'strong' | 'partial' | 'weak';
@@ -9,38 +6,32 @@ interface FinalVerdictProps {
   verdict: Verdict;
   bestScore: number;
   weakSpots: string[];
-  explanation: string;
 }
 
-export default function FinalVerdict({ verdict, bestScore, weakSpots, explanation }: FinalVerdictProps) {
-  const [showExplanation, setShowExplanation] = useState(false);
+const styles: Record<Verdict, { box: string; title: string; label: string }> = {
+  strong: { box: 'bg-green-900/20 border-green-700', title: 'You understand this code well.', label: 'Strong understanding' },
+  partial: { box: 'bg-yellow-900/20 border-yellow-700', title: 'You have a partial understanding.', label: 'Partial understanding' },
+  weak: { box: 'bg-red-900/20 border-red-700', title: 'Your understanding needs work.', label: 'Weak understanding' },
+};
 
-  const borderColor = verdict === 'strong' ? 'border-green-700'
-    : verdict === 'partial' ? 'border-yellow-700'
-    : 'border-red-700';
-
-  const bgColor = verdict === 'strong' ? 'bg-green-900/20'
-    : verdict === 'partial' ? 'bg-yellow-900/20'
-    : 'bg-red-900/20';
+export default function FinalVerdict({ verdict, bestScore, weakSpots }: FinalVerdictProps) {
+  const s = styles[verdict];
 
   return (
-    <div className={`p-6 rounded-lg border ${bgColor} ${borderColor}`}>
-      <h3 className="text-xl font-bold mb-1">
-        {verdict === 'strong' ? 'You understand this code well.'
-          : verdict === 'partial' ? 'You have a partial understanding.'
-          : 'Your understanding needs work.'}
-      </h3>
+    <section aria-labelledby="verdict-title" className={`p-6 rounded-lg border ${s.box}`}>
+      <p className="text-xs uppercase tracking-wide text-neutral-400 mb-1">Session result · {s.label}</p>
+      <h3 id="verdict-title" className="text-xl font-bold mb-1">{s.title}</h3>
       <p className="text-sm text-neutral-400 mb-4">Best score: {bestScore}%</p>
 
-      {verdict === 'weak' && weakSpots.length > 0 && (
-        <div className="mb-4 p-4 rounded-lg bg-red-950/40 border border-red-900">
-          <p className="text-sm font-semibold text-red-300 mb-2">
-            You should review these topics before trying again:
+      {weakSpots.length > 0 && (
+        <div className="mb-4 p-4 rounded-lg bg-neutral-950/50 border border-neutral-800">
+          <p className="text-sm font-semibold text-neutral-200 mb-2">
+            {verdict === 'weak' ? 'Review these topics before trying again:' : 'Gaps found during the session:'}
           </p>
           <ul className="space-y-1.5">
             {weakSpots.map((spot, i) => (
-              <li key={i} className="flex gap-2 text-sm text-red-200">
-                <span className="text-red-400 shrink-0">→</span>
+              <li key={i} className="flex gap-2 text-sm text-neutral-300">
+                <span className="text-purple-400 shrink-0" aria-hidden="true">→</span>
                 {spot}
               </li>
             ))}
@@ -48,25 +39,20 @@ export default function FinalVerdict({ verdict, bestScore, weakSpots, explanatio
         </div>
       )}
 
-      {!showExplanation ? (
-        <button
-          onClick={() => setShowExplanation(true)}
-          className="text-purple-400 hover:underline text-sm"
+      <div className="mt-6 pt-4 border-t border-neutral-700 flex flex-col sm:flex-row gap-3">
+        <Link
+          href="/dashboard/new"
+          className="inline-flex justify-center items-center px-5 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-sm font-semibold transition-colors"
         >
-          Show full explanation
-        </button>
-      ) : (
-        <div className="border-t border-neutral-700 pt-4 mt-2">
-          <p className="text-xs text-neutral-500 uppercase tracking-wide mb-2">Full Explanation</p>
-          <p className="text-gray-300 leading-relaxed text-sm">{explanation}</p>
-        </div>
-      )}
-
-      <div className="mt-6 pt-4 border-t border-neutral-700">
-        <Link href="/dashboard/new" className="text-purple-400 hover:underline text-sm">
-          ← Try another snippet
+          Start a new session
+        </Link>
+        <Link
+          href="/dashboard"
+          className="inline-flex justify-center items-center px-5 py-2.5 rounded-lg border border-neutral-700 text-neutral-300 hover:bg-neutral-900 text-sm transition-colors"
+        >
+          View history
         </Link>
       </div>
-    </div>
+    </section>
   );
 }

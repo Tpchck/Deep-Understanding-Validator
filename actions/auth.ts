@@ -60,6 +60,19 @@ export async function signInWithGoogle() {
     redirect(data.url);
 }
 
+/** Guest mode: a Supabase anonymous user with lower daily limits. */
+export async function signInAsGuest() {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInAnonymously();
+
+    if (error) {
+        console.error("[auth] Anonymous sign-in failed:", error.message);
+        redirect(`/login?error=${encodeURIComponent("Guest mode is unavailable right now. Please sign in or create an account.")}`);
+    }
+
+    redirect("/dashboard/new");
+}
+
 export async function signOut() {
     const supabase = await createClient();
     await supabase.auth.signOut();

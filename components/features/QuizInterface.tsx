@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import Link from 'next/link';
 import { useCompletion } from '@ai-sdk/react';
 import { evaluateAnswer } from '@/actions/evaluate-answer';
 import { saveTurns } from '@/actions/save-turns';
@@ -11,6 +12,7 @@ import DifficultyBadge from '@/components/ui/DifficultyBadge';
 import FinalVerdict from '@/components/ui/FinalVerdict';
 import LoadingLogo from '@/components/ui/LoadingLogo';
 import WordReveal from '@/components/ui/WordReveal';
+import { describeClientError } from '@/lib/ai-errors';
 import Editor from "react-simple-code-editor";
 import Prism from "prismjs";
 import 'prismjs/components/prism-clike';
@@ -20,7 +22,6 @@ import 'prismjs/themes/prism-tomorrow.css';
 export interface Props {
   sessionId: string;
   question: string;
-  explanation: string;
   codeSnippet: string;
   language: string;
   initialTurns: QuizTurn[];
@@ -32,7 +33,7 @@ export interface Props {
 const MAX_FOLLOWUPS = 3;
 const MIN_SCORE_FOR_FOLLOWUP = 20;
 
-export default function QuizInterface({ sessionId, question, explanation, codeSnippet, language, initialTurns, initialFinished, initialFollowUp, initialDifficulty }: Props) {
+export default function QuizInterface({ sessionId, question, codeSnippet, language, initialTurns, initialFinished, initialFollowUp, initialDifficulty }: Props) {
   const [turns, setTurns] = useState<QuizTurn[]>(initialTurns);
   const [currentAnswer, setCurrentAnswer] = useState('');
   const [evaluating, setEvaluating] = useState(false);
@@ -41,6 +42,8 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
   const [activeQuestionState, setActiveQuestionState] = useState(question);
   const [isRejected, setIsRejected] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [aiError, setAiError] = useState<{ message: string; retry?: () => void } | null>(null);
+  const lastFollowUpPayload = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -59,9 +62,15 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
         setIsRejected(true);
       } else {
         setActiveQuestionState(result);
-        // Question is now persisted server-side via onFinish in the route
+        // Question is persisted server-side by the route
       }
-    }
+    },
+    onError: (err) => {
+      setAiError({
+        message: describeClientError(err),
+        retry: () => { setAiError(null); completeInitial(codeSnippet); },
+      });
+    },
   });
 
   const hasRequestedInitial = useRef(false);
@@ -84,11 +93,15 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
       setFollowUpQuestion(result);
       await saveTurns(sessionId, turnsRef.current, false, result);
     },
-    onError: async (err) => {
-      console.error(err);
-      const fallback = "A network error occurred. Could you explain that in more detail?";
-      setFollowUpQuestion(fallback);
-      await saveTurns(sessionId, turnsRef.current, false, fallback);
+    onError: (err) => {
+      // Show the real problem and let the user retry; never invent a question.
+      setAiError({
+        message: describeClientError(err),
+        retry: () => {
+          setAiError(null);
+          if (lastFollowUpPayload.current) complete(lastFollowUpPayload.current);
+        },
+      });
     }
   });
 
@@ -133,13 +146,28 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
     if (!text || evaluating || generatingFollowUp) return;
 
     setEvaluating(true);
+    setAiError(null);
 
-    const result = await evaluateAnswer(
-      displayQuestion, // Pass stripped question to avoid confusing the evaluator
-      text,
-      codeSnippet,
-      displayDifficulty // Passing the level for adaptive evaluation strictness
-    );
+    let response;
+    try {
+      response = await evaluateAnswer(
+        sessionId,
+        displayQuestion, // Pass stripped question to avoid confusing the evaluator
+        text,
+        codeSnippet,
+        displayDifficulty // Passing the level for adaptive evaluation strictness
+      );
+    } catch (err) {
+      response = { ok: false as const, error: describeClientError(err) };
+    }
+
+    if (!response.ok) {
+      // Keep the answer so the user can resubmit; a failed call is not a wrong answer.
+      setAiError({ message: response.error });
+      setEvaluating(false);
+      return;
+    }
+    const result = response.result;
 
     const turn: QuizTurn = {
       question: displayQuestion,
@@ -177,13 +205,16 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
       setFollowUpQuestion(null);
       setCompletion('');
       await saveTurns(sessionId, newTurns, false, null, saveQuestionText);
-      complete(JSON.stringify({
+      const payload = JSON.stringify({
+        sessionId,
         originalQuestion: displayQuestion,
         userAnswer: text,
         codeSnippet,
         weakSpots: spots,
         difficultyLevel: displayDifficulty
-      }));
+      });
+      lastFollowUpPayload.current = payload;
+      complete(payload);
     }
   };
 
@@ -212,7 +243,7 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
 
       {/* generating follow-up indicator or streaming text */}
       {generatingFollowUp && (
-        <div className="flex gap-3">
+        <div className="flex gap-3" aria-live="polite" aria-busy="true">
           <LoadingLogo size={48} animated />
           <div className="bg-neutral-800 rounded-lg p-4 flex-1">
             {completion ? (
@@ -223,7 +254,7 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
             ) : (
               <div className="flex items-center gap-3">
                 <LoadingLogo size={24} animated />
-                <span className="text-neutral-400 text-sm">Thinking...</span>
+                <span className="text-neutral-400 text-sm">Preparing a follow-up question...</span>
               </div>
             )}
           </div>
@@ -236,12 +267,17 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
           {/* show current question */}
           <div className="flex gap-3">
             <LoadingLogo size={48} animated={generatingInitial} />
-            <div className="bg-neutral-800 rounded-lg p-4 flex-1">
+            <div className="bg-neutral-800 rounded-lg p-4 flex-1" aria-live="polite" aria-busy={!displayQuestion}>
               {displayQuestion ? (
                 <WordReveal key={turns.length} text={displayQuestion} className="text-white" />
+              ) : aiError ? (
+                <span className="text-neutral-400 text-sm">No question yet.</span>
               ) : (
-                <div className="flex items-center gap-3">
-                  <span className="text-neutral-400 text-sm">Analyzing code and generating question...</span>
+                <div className="space-y-2" role="status">
+                  <span className="text-neutral-400 text-sm">Checking your code and preparing a question (usually 5–15 seconds)...</span>
+                  <div className="h-3 w-full rounded bg-neutral-700/60 animate-pulse" />
+                  <div className="h-3 w-4/5 rounded bg-neutral-700/60 animate-pulse" />
+                  <div className="h-3 w-3/5 rounded bg-neutral-700/60 animate-pulse" />
                 </div>
               )}
               {followUpQuestion && (
@@ -266,8 +302,8 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
                     padding={16}
                     textareaId="answer-input"
                     textareaClassName="focus:outline-none placeholder:text-neutral-500 placeholder:italic placeholder:font-sans"
-                    preClassName="font-mono text-[15px] leading-relaxed"
-                    className="w-full text-white font-mono text-[15px] min-h-[60px]"
+                    preClassName="font-mono text-sm sm:text-[15px] leading-relaxed"
+                    className="w-full text-white font-mono text-sm sm:text-[15px] min-h-[60px]"
                     placeholder="Explain your understanding or paste fixes..."
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -290,14 +326,32 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
               >
                 {evaluating ? <><LoadingLogo size={22} /> Evaluating</> : 'Submit Answer'}
               </button>
+              <p className="hidden sm:block text-xs text-neutral-500 text-center">
+                Ctrl+Enter (⌘+Enter on Mac) also submits · up to 4,000 characters
+              </p>
             </div>
           )}
         </>
       )}
 
+      {aiError && !finished && (
+        <div role="alert" className="p-4 rounded-lg bg-red-900/20 border border-red-700 text-red-300 text-sm flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+          <span>{aiError.message}</span>
+          {aiError.retry && (
+            <button
+              onClick={aiError.retry}
+              className="shrink-0 px-4 py-2 rounded-lg border border-red-500/50 text-red-200 hover:bg-red-500/10 transition-colors"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+
       {isRejected && (
-        <div className="p-4 rounded-lg bg-red-900/20 border border-red-700 text-red-400 text-sm">
-          {activeQuestionState || initialCompletion || "This doesn't look like code. Please go back and paste a valid code snippet."}
+        <div role="alert" className="p-4 rounded-lg bg-red-900/20 border border-red-700 text-red-300 text-sm space-y-3">
+          <p>{(initialCompletion || "This doesn't look like code.").replace(/^REJECTED:\s*/, '')}</p>
+          <Link href="/dashboard/new" className="inline-block text-purple-300 hover:underline">← Paste a different snippet</Link>
         </div>
       )}
 
@@ -306,7 +360,6 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
           verdict={finalVerdict}
           bestScore={bestScore}
           weakSpots={allWeakSpots}
-          explanation={explanation}
         />
       )}
 
@@ -314,4 +367,4 @@ export default function QuizInterface({ sessionId, question, explanation, codeSn
     </div>
   );
 }
-
+

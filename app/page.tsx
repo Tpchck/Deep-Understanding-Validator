@@ -1,40 +1,13 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { signInAsGuest } from '@/actions/auth';
+import { LIMITS, fmt } from '@/lib/limits';
 import ScrollArrow from '@/components/ui/ScrollArrow';
-import { NextjsLogo, ReactLogo, TypeScriptLogo, TailwindLogo, SupabaseLogo, GroqLogo, OpenAILogo, VercelLogo, ZodLogo, NodejsLogo, PlaywrightLogo, VitestLogo } from '@/components/ui/TechLogos';
+import { NextjsLogo, ReactLogo, TypeScriptLogo, TailwindLogo, SupabaseLogo, GeminiLogo, VercelLogo, NodejsLogo, PlaywrightLogo, VitestLogo } from '@/components/ui/TechLogos';
 import { HoverGlowCard } from '@/components/ui/HoverGlowCard';
-
-/* ───────────────────── Animated counter hook ───────────────────── */
-function useCountUp(target: number, duration = 2000) {
-  const [value, setValue] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        const start = performance.now();
-        const tick = (now: number) => {
-          const progress = Math.min((now - start) / duration, 1);
-          setValue(Math.floor(progress * target));
-          if (progress < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      },
-      { threshold: 0.3 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [target, duration]);
-
-  return { value, ref };
-}
 
 /* ───────────────────── Scroll-reveal wrapper ───────────────────── */
 function Reveal({ children, className = '', delay = 0 }: {
@@ -169,8 +142,7 @@ export default function LandingPage() {
       <header className="fixed top-0 inset-x-0 z-50 border-b border-white/5" style={{ background: 'rgba(10,10,10,0.75)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}>
         <div className="max-w-6xl mx-auto flex items-center justify-between px-6 py-3">
           <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/duvlogo.png" alt="DUV Logo" className="w-8 h-8 rounded-full" />
+            <Image src="/duvlogo.png" alt="DUV logo" width={32} height={32} className="rounded-full" priority />
             <span className="font-semibold text-sm md:text-base text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-purple-600">
               Deep Understanding Validator
             </span>
@@ -207,20 +179,22 @@ export default function LandingPage() {
 
         <Reveal delay={200}>
           <p className="mt-6 text-neutral-400 text-lg md:text-xl max-w-2xl leading-relaxed">
-            Paste your code and let our AI agent challenge you with conceptual questions.
-            Discover blind spots. Prove mastery. Level up your understanding.
+            Paste your code and an AI mentor questions you about how it actually behaves,
+            grades each answer and shows the gaps in your understanding.
           </p>
         </Reveal>
 
         <Reveal delay={350}>
           <div className="mt-10 flex flex-col sm:flex-row items-center gap-4">
-            <Link
-              href="/login"
-              id="hero-cta"
-              className="px-8 py-4 text-base font-bold rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 transition-all duration-300 shadow-xl shadow-purple-900/40 animate-glow-pulse"
-            >
-              Test Your Understanding →
-            </Link>
+            <form action={signInAsGuest}>
+              <button
+                type="submit"
+                id="hero-cta"
+                className="px-8 py-4 text-base font-bold rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 transition-all duration-300 shadow-xl shadow-purple-900/40 animate-glow-pulse"
+              >
+                Try It Now, No Sign-up →
+              </button>
+            </form>
             <a
               href="#how-it-works"
               className="px-6 py-4 text-base font-medium rounded-xl border border-neutral-700 hover:border-purple-500/50 hover:bg-white/[0.02] transition-all duration-300 text-neutral-300"
@@ -246,9 +220,9 @@ export default function LandingPage() {
 
           <div className="grid md:grid-cols-3 gap-8">
             {[
-              { icon: <IconUpload />, step: '01', title: 'Submit Your Code', desc: 'Paste any code snippet — C++, Python, Java, JavaScript, or other languages. Our AI instantly analyzes its structure and logic.' },
-              { icon: <IconChat />, step: '02', title: 'Answer AI Questions', desc: 'Engage in a dynamic conversation with the AI agent. Answer conceptual questions that probe your deep understanding.' },
-              { icon: <IconAward />, step: '03', title: 'Get Your Verdict', desc: 'Receive a comprehensive understanding score with detailed feedback on your strengths and areas to explore.' },
+              { icon: <IconUpload />, step: '01', title: 'Submit Your Code', desc: 'Paste a snippet in C++, Python, Java, JavaScript or another language, or pick a ready-made example. Input that isn\'t code is rejected.' },
+              { icon: <IconChat />, step: '02', title: 'Answer AI Questions', desc: `The AI asks one question about how your code behaves. A partial answer gets up to ${LIMITS.maxFollowUps} targeted follow-up questions.` },
+              { icon: <IconAward />, step: '03', title: 'Get Your Verdict', desc: 'Each answer gets a 0–100 score and feedback. The session ends with an overall verdict and the gaps that were found.' },
             ].map((item, i) => (
               <Reveal key={item.step} delay={i * 150}>
                 <HoverGlowCard className="landing-glass rounded-2xl h-full border border-white/5 shadow-lg transition-all duration-500">
@@ -286,10 +260,10 @@ export default function LandingPage() {
 
           <div className="grid sm:grid-cols-2 gap-6">
             {[
-              { icon: <IconBrain />, title: 'AI-Driven Analysis', desc: 'Advanced language models dissect your code and generate targeted conceptual questions that go beyond syntax — challenging your understanding of data flow, edge cases, and design patterns.' },
-              { icon: <IconCode />, title: 'Multi-Language Support', desc: 'Submit code in C++, Python, Java, JavaScript, TypeScript, and more. The AI adapts its questioning style and depth to the specific language and paradigm.' },
-              { icon: <IconLayers />, title: 'Adaptive Difficulty', desc: 'Questions dynamically adjust in complexity based on your responses. Start with fundamentals and progress to expert-level conceptual challenges.' },
-              { icon: <IconHistory />, title: 'Session History', desc: 'Every analysis is saved to your personal dashboard. Review past conversations, track your progress, and revisit challenging concepts anytime.' },
+              { icon: <IconBrain />, title: 'AI-Driven Analysis', desc: 'Gemini 2.5 Flash reads your code and asks about data flow, edge cases and hidden assumptions rather than syntax.' },
+              { icon: <IconCode />, title: 'Multi-Language Support', desc: 'Submit code in C++, Python, Java, JavaScript, TypeScript, Go, Rust and more. The language is detected automatically.' },
+              { icon: <IconLayers />, title: 'Difficulty Levels', desc: 'Each snippet is rated beginner, intermediate or advanced from its complexity, and grading strictness follows that level.' },
+              { icon: <IconHistory />, title: 'Session History', desc: 'Signed-in users keep every session on their dashboard: reopen past conversations or delete them.' },
             ].map((f, i) => (
               <Reveal key={f.title} delay={i * 100}>
                 <HoverGlowCard className="landing-glass rounded-2xl h-full border border-white/5 shadow-lg transition-all duration-500">
@@ -318,20 +292,18 @@ export default function LandingPage() {
             <p className="text-center text-neutral-500 mb-16 max-w-lg mx-auto">Built with a modern, production-grade stack.</p>
           </Reveal>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {[
               { name: 'Next.js', icon: <NextjsLogo className="w-8 h-8 text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]" /> },
               { name: 'React', icon: <ReactLogo className="w-8 h-8 text-[#61DAFB] drop-shadow-[0_0_15px_rgba(97,218,251,0.3)]" /> },
               { name: 'TypeScript', icon: <TypeScriptLogo className="w-8 h-8 text-[#3178C6] drop-shadow-[0_0_15px_rgba(49,120,198,0.3)]" /> },
               { name: 'Tailwind CSS', icon: <TailwindLogo className="w-8 h-8 text-[#06B6D4] drop-shadow-[0_0_15px_rgba(6,182,212,0.3)]" /> },
               { name: 'Supabase', icon: <SupabaseLogo className="w-8 h-8 text-[#3ECF8E] drop-shadow-[0_0_15px_rgba(62,207,142,0.3)]" /> },
-              { name: 'Groq SDK', icon: <GroqLogo className="w-8 h-8 text-[#F55036] drop-shadow-[0_0_15px_rgba(245,80,54,0.3)]" /> },
-              { name: 'OpenAI', icon: <OpenAILogo className="w-8 h-8 text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]" /> },
+              { name: 'Google Gemini', icon: <GeminiLogo className="w-8 h-8 text-[#8E75F7] drop-shadow-[0_0_15px_rgba(142,117,247,0.3)]" /> },
               { name: 'Vercel', icon: <VercelLogo className="w-8 h-8 text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]" /> },
-              { name: 'Zod', icon: <ZodLogo className="w-8 h-8 text-[#3E67B1] drop-shadow-[0_0_15px_rgba(62,103,177,0.3)]" /> },
+              { name: 'Node.js', icon: <NodejsLogo className="w-8 h-8 text-[#5FA04E] drop-shadow-[0_0_15px_rgba(95,160,78,0.3)]" /> },
               { name: 'Playwright', icon: <PlaywrightLogo className="w-8 h-8 text-[#2EAD33] drop-shadow-[0_0_15px_rgba(46,173,51,0.3)]" /> },
               { name: 'Vitest', icon: <VitestLogo className="w-8 h-8 text-[#FCC72B] drop-shadow-[0_0_15px_rgba(252,199,43,0.3)]" /> },
-              { name: 'Node.js', icon: <NodejsLogo className="w-8 h-8 text-[#5FA04E] drop-shadow-[0_0_15px_rgba(95,160,78,0.3)]" /> },
             ].map((tech, i) => (
               <Reveal key={tech.name} delay={i * 30}>
                 <HoverGlowCard className="landing-glass rounded-2xl h-full border border-white/5 shadow-lg bg-[#111] overflow-hidden">
@@ -348,26 +320,32 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-        <ScrollArrow targetId="stats" />
+        <ScrollArrow targetId="before-you-start" />
       </section>
 
-      {/* ──── STATS ──── */}
-      <section id="stats" className="relative min-h-screen flex flex-col justify-center pt-20 pb-32 px-6">
+      {/* ──── BEFORE YOU START (intro: what a session is, limits, privacy) ──── */}
+      <section id="before-you-start" className="relative min-h-screen flex flex-col justify-center pt-20 pb-32 px-6">
         <div className="max-w-4xl mx-auto w-full">
           <Reveal>
-            <h2 className="text-center text-3xl md:text-4xl font-bold mb-16">
-              DUV in <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-500">Numbers</span>
+            <h2 className="text-center text-3xl md:text-4xl font-bold mb-4">
+              Before You <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-500">Start</span>
             </h2>
+            <p className="text-center text-neutral-500 mb-16 max-w-lg mx-auto">What a session looks like and what the demo allows.</p>
           </Reveal>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-16">
-            <StatItem label="Code Lines Analyzed" target={54000} suffix="+" />
-            <StatItem label="Concepts Challenged" target={1200} suffix="+" />
-            <StatItem label="Active Developers" target={450} suffix="+" />
-            <StatItem label="Dev Hours Saved" target={8500} suffix="+" />
-            <StatItem label="Languages Supported" target={12} suffix="+" />
-            <StatItem label="Questions / Session" target={5} suffix="+" />
-            <StatItem label="Difficulty Tiers" target={3} />
-            <StatItem label="Analysis Accuracy" target={99} suffix="%" />
+          <div className="grid sm:grid-cols-2 gap-6">
+            {[
+              { title: 'One session', body: `1 question about your code, up to ${LIMITS.maxFollowUps} follow-ups, a 0–100 score for every answer and a final verdict. Grading is done by an AI model and can be wrong.` },
+              { title: 'No sign-up needed', body: `Guests get ${LIMITS.guestSessionsPerDay} sessions a day. A free account gives ${LIMITS.userSessionsPerDay} a day and keeps your history.` },
+              { title: 'Limits', body: `Code up to ${fmt(LIMITS.maxCodeChars)} characters, answers up to ${fmt(LIMITS.maxAnswerChars)}. The whole demo allows ${LIMITS.appSessionsPerDay} sessions a day because it runs on Gemini's free tier; limits reset at 00:00 UTC.` },
+              { title: 'Privacy', body: "Your code and answers are sent to Google Gemini and stored in your history. Don't paste passwords, API keys or code you're not allowed to share." },
+            ].map((item, i) => (
+              <Reveal key={item.title} delay={i * 100}>
+                <div className="landing-glass rounded-2xl h-full p-6">
+                  <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
+                  <p className="text-neutral-400 text-sm leading-relaxed">{item.body}</p>
+                </div>
+              </Reveal>
+            ))}
           </div>
         </div>
         <ScrollArrow targetId="cta" />
@@ -379,8 +357,7 @@ export default function LandingPage() {
           <HoverGlowCard className="max-w-3xl mx-auto w-full landing-glass rounded-3xl p-12 md:p-16 text-center transform-gpu">
             <div className="relative z-10">
               <div className="inline-flex mb-6">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/duvlogo.png" alt="" className="w-16 h-16 rounded-full animate-float drop-shadow-[0_0_15px_rgba(168,85,247,0.4)]" />
+                <Image src="/duvlogo.png" alt="" width={64} height={64} className="rounded-full animate-float drop-shadow-[0_0_15px_rgba(168,85,247,0.4)]" />
               </div>
               <h2 className="text-3xl md:text-4xl font-bold mb-4 drop-shadow-md">
                 Ready to Prove Your Understanding?
@@ -388,16 +365,21 @@ export default function LandingPage() {
               <p className="text-neutral-400 mb-8 max-w-lg mx-auto">
                 Start a conversation with our AI validator. Submit your code, answer insightful questions, and discover how deeply you truly understand what you&apos;ve written.
               </p>
-              <Link
-                href="/login"
-                id="cta-main"
-                className="inline-flex items-center gap-2 px-10 py-4 text-lg font-bold rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 transition-all duration-300 shadow-xl shadow-purple-900/40 animate-glow-pulse"
-              >
-                Start Your First Analysis
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </Link>
+              <form action={signInAsGuest} className="inline-flex">
+                <button
+                  type="submit"
+                  id="cta-main"
+                  className="inline-flex items-center gap-2 px-10 py-4 text-lg font-bold rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 transition-all duration-300 shadow-xl shadow-purple-900/40 animate-glow-pulse"
+                >
+                  Start Your First Analysis
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </button>
+              </form>
+              <p className="mt-4 text-sm text-neutral-500">
+                No sign-up needed. Have an account? <Link href="/login" className="text-purple-400 hover:underline">Sign in</Link>
+              </p>
             </div>
           </HoverGlowCard>
         </Reveal>
@@ -411,14 +393,15 @@ export default function LandingPage() {
             {/* Branding */}
             <div className="flex flex-col items-center md:items-start gap-3">
               <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/duvlogo.png" alt="DUV Logo" className="w-7 h-7 rounded-full" />
+                <Image src="/duvlogo.png" alt="DUV logo" width={28} height={28} className="rounded-full" />
                 <span className="font-semibold text-sm text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-purple-600">
                   Deep Understanding Validator
                 </span>
               </div>
-              <p className="text-neutral-600 text-xs max-w-xs text-center md:text-left">
-                AI-powered code comprehension analysis. Challenge your understanding, grow your expertise.
+              <p className="text-neutral-500 text-xs max-w-xs text-center md:text-left">
+                A portfolio project by{' '}
+                <a href="https://github.com/Tpchck" target="_blank" rel="noopener noreferrer" className="text-neutral-300 hover:text-purple-400">Tpchck</a>:
+                Next.js, Supabase and Google Gemini.
               </p>
             </div>
 
@@ -450,30 +433,15 @@ export default function LandingPage() {
 
           {/* Divider */}
           <div className="border-t border-white/5 mt-8 pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-neutral-700 text-xs">
-              © {new Date().getFullYear()} Deep Understanding Validator. All rights reserved.
+            <p className="text-neutral-500 text-xs">
+              © {new Date().getFullYear()} Deep Understanding Validator · Open source under the MIT License
             </p>
-            <p className="text-neutral-700 text-xs">
-              Built with Next.js, Supabase & AI
+            <p className="text-neutral-500 text-xs">
+              Grading is done by AI and can be wrong
             </p>
           </div>
         </div>
       </footer>
     </div>
-  );
-}
-
-/* ──── Stat item sub-component ──── */
-function StatItem({ label, target, suffix = '' }: { label: string; target: number; suffix?: string }) {
-  const { value, ref } = useCountUp(target);
-  return (
-    <Reveal>
-      <div ref={ref} className="text-center">
-        <p className="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-500">
-          {value}{suffix}
-        </p>
-        <p className="text-neutral-500 text-sm mt-2">{label}</p>
-      </div>
-    </Reveal>
   );
 }

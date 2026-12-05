@@ -4,10 +4,13 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useState } from "react";
 import Sidebar, { HistoryEntry } from "./Sidebar";
 import GlobalBackground from "@/components/ui/GlobalBackground";
-import { AnimatePresence, motion } from "framer-motion";
+import IntroDialog from "@/components/ui/IntroDialog";
+import { MotionConfig, motion } from "framer-motion";
 
 interface ClientLayoutWrapperProps {
   children: ReactNode;
+  isSignedIn: boolean;
+  isGuest: boolean;
   userEmail: string | null;
   nickname: string;
   history: HistoryEntry[];
@@ -15,6 +18,8 @@ interface ClientLayoutWrapperProps {
 
 export default function ClientLayoutWrapper({
   children,
+  isSignedIn,
+  isGuest,
   userEmail,
   nickname,
   history,
@@ -23,15 +28,18 @@ export default function ClientLayoutWrapper({
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   
   const isLandingPage = pathname === "/";
-  const showSidebar = userEmail && !isLandingPage;
+  const showSidebar = isSignedIn && !isLandingPage;
 
   return (
     <>
       <GlobalBackground />
       
+      {showSidebar && <IntroDialog />}
+
       {showSidebar && (
         <Sidebar 
-          email={userEmail ?? ""} 
+          email={userEmail ?? ""}
+          isGuest={isGuest}
           nickname={nickname} 
           history={history} 
           isCollapsed={isSidebarCollapsed}
@@ -44,18 +52,20 @@ export default function ClientLayoutWrapper({
           showSidebar ? (isSidebarCollapsed ? "md:ml-20" : "md:ml-64") : "ml-0"
         }`}
       >
-        <AnimatePresence mode="wait">
+        {/* Enter animation only. An exit animation (AnimatePresence mode="wait") made
+            the App Router render the new page inside the exiting wrapper, so every
+            page mounted twice and the quiz requested its question twice. */}
+        <MotionConfig reducedMotion="user">
           <motion.div
-            key={pathname} // triggers animation on route change
+            key={pathname}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
             className="min-h-screen"
           >
             {children}
           </motion.div>
-        </AnimatePresence>
+        </MotionConfig>
       </div>
     </>
   );

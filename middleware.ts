@@ -1,33 +1,38 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-function getTrustedOrigins(): string[] {
-  const origins = ['http://localhost:3000'];
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    origins.push(process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, ''));
+function toOrigin(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value.includes('://') ? value : `https://${value}`).origin;
+  } catch {
+    return null;
   }
-  return origins;
+}
+
+/** Origins allowed to call the app: localhost, the configured site and this Vercel deployment. */
+function getTrustedOrigins(): Set<string> {
+  const candidates = [
+    'http://localhost:3000',
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.VERCEL_URL,                    // this deployment
+    process.env.VERCEL_BRANCH_URL,             // this branch's preview alias
+    process.env.VERCEL_PROJECT_PRODUCTION_URL, // production domain
+  ];
+  return new Set(candidates.map(toOrigin).filter((o): o is string => o !== null));
 }
 
 function isTrustedOrigin(originOrReferer: string): boolean {
-  const trustedOrigins = getTrustedOrigins();
-  
-  // Allow explicitly trusted origins (localhost and NEXT_PUBLIC_SITE_URL)
-  if (trustedOrigins.some(o => originOrReferer.startsWith(o))) {
-    return true;
-  }
-  
-  // Allow Vercel preview domains dynamically
-  try {
-    const url = new URL(originOrReferer);
-    if (url.hostname.endsWith('.vercel.app')) {
-      return true;
-    }
-  } catch {
-    // Invalid URL
-  }
-  
-  return false;
+  const origin = toOrigin(originOrReferer);
+  return origin !== null && getTrustedOrigins().has(origin);
+}
+
+// Pages and files anyone may open without signing in.
+const PUBLIC_PREFIXES = ["/login", "/register", "/api/auth", "/api/cron"];
+const PUBLIC_EXACT = new Set(["/", "/robots.txt", "/sitemap.xml", "/opengraph-image", "/twitter-image"]);
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 }
 
 export async function middleware(request: NextRequest) {
@@ -73,22 +78,17 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   // not logged in -> send to login (except public pages)
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/register") &&
-    !request.nextUrl.pathname.startsWith("/api/auth") &&
-    !request.nextUrl.pathname.startsWith("/api/cron") &&
-    request.nextUrl.pathname !== "/"
-  ) {
+  if (!user && !isPublicPath(request.nextUrl.pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
   // already logged in but trying access auth pages -> go to dashboard
+  // (guests may still open these pages to create a real account)
   if (
     user &&
+    !user.is_anonymous &&
     (request.nextUrl.pathname.startsWith("/login") ||
       request.nextUrl.pathname.startsWith("/register"))
   ) {
