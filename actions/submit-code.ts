@@ -6,6 +6,7 @@ import { validateCodeSubmission, detectLanguage } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { saveTempSession } from "@/lib/temp-store";
+import { claimSessionSlot, LIMIT_MESSAGES } from "@/lib/usage";
 
 const isTempStoreMode = () => process.env.STORAGE_MODE === "temp";
 
@@ -27,6 +28,9 @@ export async function processCodeSubmission(formData: FormData) {
     if (authError) {
         console.error("[submit-code] Auth error:", authError.message);
     }
+    if (!user && !isTempStoreMode()) {
+        return { error: LIMIT_MESSAGES.expired, success: false };
+    }
 
     if (user) {
         const limit = checkRateLimit(user.id);
@@ -38,6 +42,12 @@ export async function processCodeSubmission(formData: FormData) {
 
     const sessionId = crypto.randomUUID();
     const detectedLanguage = detectLanguage(code);
+
+    // Daily session limits (per user and for the whole app), stored in Supabase.
+    if (!isTempStoreMode()) {
+        const slot = await claimSessionSlot(supabase, sessionId, user?.is_anonymous ?? false);
+        if (!slot.ok) return { error: slot.message, success: false };
+    }
 
     try {
         if (isTempStoreMode()) {
@@ -72,8 +82,7 @@ export async function processCodeSubmission(formData: FormData) {
         }
     } catch (e: unknown) {
         console.error("[submit-code] Error:", e);
-        const msg = e instanceof Error ? e.message : "Unknown error";
-        return { error: msg, success: false };
+        return { error: "Couldn't save your session. Please try again.", success: false };
     }
 
     revalidatePath("/", "layout");

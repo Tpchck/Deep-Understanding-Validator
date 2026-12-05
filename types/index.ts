@@ -7,6 +7,11 @@ export interface EvaluationResult {
     understood: boolean;     // true if score >= 80
 }
 
+/** evaluateAnswer either grades the answer or reports why it could not. */
+export type EvaluateResponse =
+    | { ok: true; result: EvaluationResult }
+    | { ok: false; error: string };
+
 
 export interface QuizTurn {
     question: string;
