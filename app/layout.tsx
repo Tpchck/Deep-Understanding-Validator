@@ -24,9 +24,27 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+const description = "Paste a code snippet, answer an AI mentor's questions about how it behaves, and get a score with the gaps in your understanding. No sign-up needed.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Deep Understanding Validator",
-  description: "AI-powered code analysis tool that generates conceptual questions to validate deep understanding of submitted code snippets.",
+  description,
+  openGraph: {
+    type: "website",
+    title: "Deep Understanding Validator",
+    description,
+    url: "/",
+    siteName: "Deep Understanding Validator",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Deep Understanding Validator",
+    description,
+  },
 };
 
 export default async function RootLayout({
@@ -80,6 +98,8 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ClientLayoutWrapper
+          isSignedIn={!!user}
+          isGuest={user?.is_anonymous ?? false}
           userEmail={user?.email ?? null}
           nickname={nickname}
           history={history}

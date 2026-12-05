@@ -1,6 +1,6 @@
 'use client';
 
-import { signIn, signInWithGoogle } from "@/actions/auth";
+import { signIn, signInWithGoogle, signInAsGuest } from "@/actions/auth";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +9,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
   const prefillEmail = searchParams.get("email") ?? "";
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState(searchParams.get("error") ?? "");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (formData: FormData) => {
@@ -31,6 +31,29 @@ export default function LoginPage() {
             DUV
           </h1>
           <p className="text-neutral-400 text-sm mt-1">Sign in to continue</p>
+        </div>
+
+        <form action={signInAsGuest} className="space-y-2">
+          <button
+            type="submit"
+            id="guest-signin"
+            className="w-full py-3 rounded-lg bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-bold transition-colors"
+          >
+            Try as a guest, no sign-up
+          </button>
+          <p className="text-xs text-neutral-500 text-center leading-relaxed">
+            Guests get 3 sessions a day and lose their history when they sign out.
+            An account gives 10 sessions a day and keeps your history.
+          </p>
+        </form>
+
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-neutral-700" />
+          </div>
+          <div className="relative flex justify-center text-xs">
+            <span className="bg-[rgb(10,10,10)] px-2 text-neutral-500">or sign in</span>
+          </div>
         </div>
 
         <form action={handleSubmit} className="space-y-4">
@@ -57,7 +80,7 @@ export default function LoginPage() {
           />
 
           {error && (
-            <p className="text-red-400 text-sm">{error}</p>
+            <p role="alert" className="text-red-400 text-sm">{error}</p>
           )}
 
           <button

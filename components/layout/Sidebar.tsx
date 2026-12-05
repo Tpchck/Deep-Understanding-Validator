@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import LoadingLogo from "@/components/ui/LoadingLogo";
+import { openIntro } from "@/components/ui/IntroDialog";
 
 export interface HistoryEntry {
   id: string;
@@ -16,6 +17,7 @@ export interface HistoryEntry {
 
 interface SidebarProps {
   email: string;
+  isGuest?: boolean;
   nickname?: string;
   history: HistoryEntry[];
   isCollapsed: boolean;
@@ -40,7 +42,7 @@ function timeAgo(dateStr: string) {
   }
 }
 
-export default function Sidebar({ email, nickname, history, isCollapsed, onToggleCollapse }: SidebarProps) {
+export default function Sidebar({ email, isGuest = false, nickname, history, isCollapsed, onToggleCollapse }: SidebarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [lastPathname, setLastPathname] = useState(pathname);
@@ -160,6 +162,17 @@ export default function Sidebar({ email, nickname, history, isCollapsed, onToggl
           </svg>
           <span className={`transition-all duration-300 whitespace-nowrap overflow-hidden ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100 w-auto'}`}>New Analysis</span>
         </Link>
+        <button
+          type="button"
+          onClick={openIntro}
+          className={`w-full flex items-center ${isCollapsed ? 'justify-center gap-0' : 'justify-start gap-2.5'} p-2.5 rounded-lg text-sm text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 transition-colors`}
+          title="How DUV works"
+        >
+          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+          </svg>
+          <span className={`transition-all duration-300 whitespace-nowrap overflow-hidden ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100 w-auto'}`}>How DUV works</span>
+        </button>
       </div>
 
       {/* history list */}
@@ -206,8 +219,9 @@ export default function Sidebar({ email, nickname, history, isCollapsed, onToggl
                       setClientHistory(prev => prev.filter(h => h.id !== item.id));
                     }
                   }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-neutral-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity bg-neutral-900 rounded-md"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-neutral-500 hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-neutral-900 rounded-md"
                   title="Delete analysis"
+                  aria-label="Delete this analysis"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -221,11 +235,16 @@ export default function Sidebar({ email, nickname, history, isCollapsed, onToggl
 
       {/* user section */}
       <div className="p-4 border-t border-neutral-800">
-        <Link href="/dashboard/settings" className="flex items-center gap-3 mb-3 relative overflow-hidden flex-nowrap shrink-0 group hover:bg-neutral-900/50 p-1 -m-1 rounded-lg transition-colors">
+        <Link href={isGuest ? "/register" : "/settings"} className="flex items-center gap-3 mb-3 relative overflow-hidden flex-nowrap shrink-0 group hover:bg-neutral-900/50 p-1 -m-1 rounded-lg transition-colors">
           {/* Avatar */}
           <Image src="/avatar.png" alt="" width={32} height={32} className="rounded-full object-cover shrink-0 border border-purple-500/30" />
           <div className={`transition-all duration-300 whitespace-nowrap overflow-hidden ${isCollapsed ? 'opacity-0 w-0' : 'opacity-100 w-auto'}`}>
-            {nickname ? (
+            {isGuest ? (
+              <>
+                <p className="text-sm font-medium text-white group-hover:text-purple-400 transition-colors truncate">Guest</p>
+                <p className="text-[10px] text-neutral-500 truncate">Create an account to keep history</p>
+              </>
+            ) : nickname ? (
               <>
                 <p className="text-sm font-medium text-white group-hover:text-purple-400 transition-colors truncate">{nickname}</p>
                 <p className="text-[10px] text-neutral-500 truncate">{email}</p>
