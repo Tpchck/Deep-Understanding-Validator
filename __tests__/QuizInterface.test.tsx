@@ -30,7 +30,6 @@ const baseProps = {
   language: "Java",
   question: "What happens if StringBuffer.delete() is called concurrently?",
   codeSnippet: 'StringBuffer str = new StringBuffer();\nstr.append("Hello");',
-  explanation: "StringBuffer methods are synchronized for thread safety.",
   initialTurns: [],
   initialFinished: false,
   initialFollowUp: null,
@@ -112,7 +111,7 @@ describe("QuizInterface — finished state", () => {
     expect(screen.getByText(/best score: 90%/i)).toBeInTheDocument();
   });
 
-  it("shows 'Try another snippet' link when finished", () => {
+  it("shows the gaps and a 'Start a new session' link when finished", () => {
     render(
       <QuizInterface
         {...baseProps}
@@ -127,7 +126,9 @@ describe("QuizInterface — finished state", () => {
         }]}
       />
     );
-    expect(screen.getByText(/try another snippet/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /start a new session/i })).toHaveAttribute("href", "/dashboard/new");
+    expect(screen.getByText("Missing detail")).toBeInTheDocument();
+    expect(screen.queryByText(/show full explanation/i)).not.toBeInTheDocument();
   });
 });
 
