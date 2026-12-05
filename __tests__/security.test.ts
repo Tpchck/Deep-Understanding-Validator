@@ -69,4 +69,22 @@ describe('Security middleware', () => {
     // Should still pass (CSRF only applies to mutating methods)
     expect(res.status).not.toBe(403);
   });
+
+  it('blocks look-alike origins: other Vercel apps and localhost prefixes', async () => {
+    for (const origin of ['https://attacker.vercel.app', 'http://localhost:3000.evil.com']) {
+      const req = new NextRequest('http://localhost:3000/api/generate-question', {
+        method: 'POST',
+        headers: new Headers({ origin }),
+      });
+      const res = await middleware(req);
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it('lets crawlers read robots.txt and sitemap.xml without signing in', async () => {
+    for (const path of ['/robots.txt', '/sitemap.xml']) {
+      const res = await middleware(new NextRequest(`http://localhost:3000${path}`));
+      expect(res.status).toBe(200);
+    }
+  });
 });
